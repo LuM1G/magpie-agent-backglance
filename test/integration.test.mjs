@@ -74,24 +74,30 @@ const bunTest = BUN
 
 function baseAi(label = "user") {
   return {
-    endpoint: `https://${label}.example/v1`,
-    model: `${label}-model`,
-    apiKey: `${label}-key`,
-    externalEnabled: true,
-    externalProvider: "custom",
-    externalProfiles: [
+    cloud: [
       {
-        name: `${label} profile`,
-        provider: "custom",
+        id: `${label}-c1`,
+        name: `${label} connection`,
+        dialect: "custom",
         endpoint: `https://${label}.example/v1`,
-        apiKey: `${label}-key`,
         model: `${label}-model`,
+        apiKey: `${label}-key`,
+        contextLength: null,
       },
     ],
-    summaryMain: `${label}-summary.gguf`,
-    chatMain: `${label}-chat.gguf`,
-    chatThinking: "auto",
-    marker: label,
+    picks: {
+      daily: { kind: "cloud", connection: `${label}-c1` },
+      weekly: { kind: "inherit" },
+      chat: { kind: "local", file: `${label}-chat.gguf` },
+    },
+    advanced: [
+      {
+        task: "daily",
+        model: { kind: "cloud", connection: `${label}-c1` },
+        reasoning: "high",
+      },
+    ],
+    userBrief: label,
   }
 }
 
@@ -207,6 +213,18 @@ function writeAi(path, ai) {
   }
 }
 
+/** The cloud connection Hindsight would use for chat, or undefined. */
+function chatConnection(ai) {
+  const pick = ai.picks?.chat
+  if (!pick || pick.kind !== "cloud") return undefined
+  return ai.cloud.find((connection) => connection.id === pick.connection)
+}
+
+/** Connection ids created by the plugin. */
+function magpieConnections(ai) {
+  return ai.cloud.filter((connection) => connection.id.startsWith("magpie:"))
+}
+
 function runTicks(fixture, count = 1) {
   assert.ok(BUN, BUN_SKIP_REASON)
   const result = spawnSync(BUN, [RUN_TICKS], {
@@ -224,22 +242,19 @@ bunTest("Bun runtime applies profiles and writes state in a temporary database",
   const logs = runTicks(fixture)
   const settings = readDatabase(fixture.dbPath)
   assert.deepEqual(settings.other, { keep: true })
-  assert.equal(settings.ai.externalEnabled, true)
-  assert.equal(settings.ai.externalProvider, "custom")
-  assert.equal(settings.ai.endpoint, "http://127.0.0.1:3425/v1")
-  assert.equal(settings.ai.apiKey, "magpie-key")
-  assert.equal(settings.ai.summaryMain, "__cloud__")
-  assert.equal(settings.ai.chatMain, "__cloud__")
-  assert.equal(settings.ai.model, "vendor/model-one")
-  assert.equal(
-    settings.ai.externalProfiles.filter((profile) => profile.name.startsWith("Magpie · ")).length,
-    2
-  )
+  const active = chatConnection(settings.ai)
+  assert.equal(active.endpoint, "http://127.0.0.1:3425/v1")
+  assert.equal(active.apiKey, "magpie-key")
+  assert.equal(active.model, "vendor/model-one")
+  assert.equal(active.dialect, "custom")
+  assert.deepEqual(settings.ai.picks.weekly, { kind: "inherit" })
+  assert.equal(settings.ai.picks.daily.connection, active.id)
+  assert.equal(magpieConnections(settings.ai).length, 2)
 
   const state = JSON.parse(readFileSync(fixture.statePath, "utf8"))
   assert.equal(state.version, 1)
   assert.equal(state.accounts["webdav-test"].connected, true)
-  assert.equal(state.accounts["webdav-test"].prev.marker, undefined)
+  assert.equal(state.accounts["webdav-test"].prev.userBrief, undefined)
   const logText = logs.logs.map((entry) => entry.message).join("\n")
   assert.match(logText, /connected to webdav-test/)
   assert.doesNotMatch(logText, /magpie-key|user-key/)
@@ -251,8 +266,8 @@ bunTest("Bun locates the temporary database through bootstrap data_path", (t) =>
 
   runTicks(fixture)
   const settings = readDatabase(fixture.dbPath)
-  assert.equal(settings.ai.endpoint, "http://127.0.0.1:3425/v1")
-  assert.equal(settings.ai.model, "vendor/model-one")
+  assert.equal(chatConnection(settings.ai).endpoint, "http://127.0.0.1:3425/v1")
+  assert.equal(chatConnection(settings.ai).model, "vendor/model-one")
   assert.equal(
     JSON.parse(readFileSync(fixture.statePath, "utf8")).accounts["webdav-test"].connected,
     true
@@ -310,9 +325,8 @@ bunTest("importing the Magpie host entry alone applies a waiting bridge", (t) =>
   assert.equal(loaded.stateReady, true)
 
   const settings = readDatabase(fixture.dbPath)
-  assert.equal(settings.ai.endpoint, "http://127.0.0.1:3425/v1")
-  assert.equal(settings.ai.summaryMain, "__cloud__")
-  assert.equal(settings.ai.chatMain, "__cloud__")
+  assert.equal(chatConnection(settings.ai).endpoint, "http://127.0.0.1:3425/v1")
+  assert.deepEqual(settings.ai.picks.weekly, { kind: "inherit" })
   assert.equal(
     JSON.parse(readFileSync(fixture.statePath, "utf8")).accounts["webdav-test"].connected,
     true
@@ -323,10 +337,11 @@ bunTest("a model switch made in Hindsight is preserved on the next tick", (t) =>
   const fixture = makeFixture(t)
   runTicks(fixture)
   const settings = readDatabase(fixture.dbPath)
-  settings.ai.model = "vendor/model-two"
+  settings.ai.picks.chat = { kind: "cloud", connection: "magpie:vendor/model-two" }
+  settings.ai.picks.daily = { kind: "cloud", connection: "magpie:vendor/model-two" }
   writeAi(fixture.dbPath, settings.ai)
   runTicks(fixture)
-  assert.equal(readDatabase(fixture.dbPath).ai.model, "vendor/model-two")
+  assert.equal(chatConnection(readDatabase(fixture.dbPath).ai).model, "vendor/model-two")
 })
 
 bunTest("state survives Bun restarts and a new selection before disconnect", (t) => {
@@ -344,10 +359,10 @@ bunTest("state survives Bun restarts and a new selection before disconnect", (t)
   runTicks(fixture)
 
   const synchronized = readDatabase(fixture.dbPath).ai
-  assert.equal(synchronized.model, "vendor/model-two")
+  assert.equal(chatConnection(synchronized).model, "vendor/model-two")
   assert.deepEqual(
-    synchronized.externalProfiles.map((profile) => profile.name),
-    ["user profile", "Magpie · vendor/model-two"]
+    synchronized.cloud.map((connection) => connection.id),
+    ["user-c1", "magpie:vendor/model-two"]
   )
   assert.deepEqual(
     JSON.parse(readFileSync(fixture.statePath, "utf8")).accounts["webdav-test"].prev,
@@ -357,10 +372,7 @@ bunTest("state survives Bun restarts and a new selection before disconnect", (t)
   rmSync(fixture.bridgePath, { force: true })
   runTicks(fixture, 2)
   const restored = readDatabase(fixture.dbPath).ai
-  assert.equal(restored.endpoint, "https://user.example/v1")
-  assert.equal(restored.model, "user-model")
-  assert.equal(restored.summaryMain, "user-summary.gguf")
-  assert.equal(restored.chatMain, "user-chat.gguf")
+  assert.deepEqual(restored, baseAi())
 })
 
 bunTest("disconnect restores the database and marks the account disconnected", (t) => {
@@ -370,35 +382,24 @@ bunTest("disconnect restores the database and marks the account disconnected", (
   runTicks(fixture, 2)
 
   const settings = readDatabase(fixture.dbPath)
-  assert.equal(settings.ai.endpoint, "https://user.example/v1")
-  assert.equal(settings.ai.model, "user-model")
-  assert.equal(settings.ai.summaryMain, "user-summary.gguf")
-  assert.equal(settings.ai.chatMain, "user-chat.gguf")
-  assert.deepEqual(
-    settings.ai.externalProfiles.map((profile) => profile.name),
-    ["user profile"]
-  )
+  assert.deepEqual(settings.ai, baseAi())
   const state = JSON.parse(readFileSync(fixture.statePath, "utf8"))
   assert.equal(state.accounts["webdav-test"].connected, false)
 })
 
-bunTest("gateway key rotation updates profiles without losing the selected model", (t) => {
+bunTest("gateway key rotation updates connections without losing the selected model", (t) => {
   const fixture = makeFixture(t)
   runTicks(fixture)
   const settings = readDatabase(fixture.dbPath)
-  settings.ai.model = "vendor/model-two"
+  settings.ai.picks.chat = { kind: "cloud", connection: "magpie:vendor/model-two" }
+  settings.ai.picks.daily = { kind: "cloud", connection: "magpie:vendor/model-two" }
   writeAi(fixture.dbPath, settings.ai)
   writeFileSync(fixture.bridgePath, JSON.stringify(selection("rotated-key")))
   runTicks(fixture)
 
   const after = readDatabase(fixture.dbPath).ai
-  assert.equal(after.model, "vendor/model-two")
-  assert.equal(after.apiKey, "rotated-key")
-  assert.ok(
-    after.externalProfiles
-      .filter((profile) => profile.name.startsWith("Magpie · "))
-      .every((profile) => profile.apiKey === "rotated-key")
-  )
+  assert.equal(chatConnection(after).model, "vendor/model-two")
+  assert.ok(magpieConnections(after).every((connection) => connection.apiKey === "rotated-key"))
 })
 
 bunTest("account switch restores the old database before applying the new one", (t) => {
@@ -416,10 +417,9 @@ bunTest("account switch restores the old database before applying the new one", 
 
   const first = readDatabase(fixture.dbPath).ai
   const second = readDatabase(secondDb).ai
-  assert.equal(first.endpoint, "https://user.example/v1")
-  assert.equal(first.model, "user-model")
-  assert.equal(second.endpoint, "http://127.0.0.1:3425/v1")
-  assert.equal(second.model, "vendor/model-one")
+  assert.deepEqual(first, baseAi())
+  assert.equal(chatConnection(second).endpoint, "http://127.0.0.1:3425/v1")
+  assert.equal(chatConnection(second).model, "vendor/model-one")
 
   const state = JSON.parse(readFileSync(fixture.statePath, "utf8"))
   assert.equal(state.accounts["webdav-test"].connected, false)
@@ -437,10 +437,7 @@ bunTest("a new account marker restores the old database before the new one exist
   runTicks(fixture)
 
   const restored = readDatabase(fixture.dbPath).ai
-  assert.equal(restored.endpoint, "https://user.example/v1")
-  assert.equal(restored.model, "user-model")
-  assert.equal(restored.summaryMain, "user-summary.gguf")
-  assert.equal(restored.chatMain, "user-chat.gguf")
+  assert.deepEqual(restored, baseAi())
 
   const state = JSON.parse(readFileSync(fixture.statePath, "utf8"))
   assert.equal(state.accounts["webdav-test"].connected, false)
@@ -456,8 +453,7 @@ bunTest("unversioned bridge files are ignored until Magpie reconnects", (t) => {
   })
   runTicks(fixture, 2)
   const settings = readDatabase(fixture.dbPath)
-  assert.equal(settings.ai.endpoint, "https://user.example/v1")
-  assert.equal(settings.ai.model, "user-model")
+  assert.deepEqual(settings.ai, baseAi())
   assert.equal(existsSync(fixture.statePath), false)
 })
 
@@ -479,10 +475,13 @@ bunTest("a corrupt primary state file recovers from its backup", (t) => {
   writeFileSync(fixture.bridgePath, JSON.stringify(selection("new-key")))
   runTicks(fixture, 2)
 
-  assert.equal(readDatabase(fixture.dbPath).ai.apiKey, "new-key")
+  assert.ok(magpieConnections(readDatabase(fixture.dbPath).ai).every((c) => c.apiKey === "new-key"))
   const state = JSON.parse(readFileSync(fixture.statePath, "utf8"))
   assert.equal(state.accounts["webdav-test"].connected, true)
-  assert.equal(state.accounts["webdav-test"].lastApplied.apiKey, "new-key")
+  assert.deepEqual(
+    state.accounts["webdav-test"].lastApplied.connections,
+    ["magpie:vendor/model-one", "magpie:vendor/model-two"]
+  )
 })
 
 bunTest("a corrupt primary state file and backup block database writes", (t) => {
@@ -509,8 +508,7 @@ bunTest("an unversioned bridge restores an existing connected account", (t) => {
   )
   runTicks(fixture, 2)
   const settings = readDatabase(fixture.dbPath)
-  assert.equal(settings.ai.endpoint, "https://user.example/v1")
-  assert.equal(settings.ai.model, "user-model")
+  assert.deepEqual(settings.ai, baseAi())
   const state = JSON.parse(readFileSync(fixture.statePath, "utf8"))
   assert.equal(state.accounts["webdav-test"].connected, false)
 })
@@ -546,7 +544,7 @@ bunTest("a held write lock is retried instead of corrupting the settings row", a
     child.on("exit", resolve)
   })
   assert.equal(code, 0, `${stdout}\n${stderr}`)
-  const settings = readDatabase(fixture.dbPath)
-  assert.equal(settings.ai.endpoint, "http://127.0.0.1:3425/v1")
-  assert.equal(settings.ai.model, "vendor/model-one")
+  const active = chatConnection(readDatabase(fixture.dbPath).ai)
+  assert.equal(active.endpoint, "http://127.0.0.1:3425/v1")
+  assert.equal(active.model, "vendor/model-one")
 })

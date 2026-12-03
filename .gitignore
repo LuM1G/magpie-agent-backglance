@@ -9,3 +9,6 @@ Thumbs.db
 # Local bridge/state files must never be committed.
 .magpie-agent.json
 .magpie-agent.state.json
+
+# Editor/agent scratch files.
+.zcode/

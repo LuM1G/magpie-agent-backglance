@@ -194,28 +194,18 @@ test("state parser rejects connected accounts with incomplete restore data", () 
     dbPath: "/data/hindsight.webdav-a.sqlite",
     connected: true,
     prev: {
-      externalEnabled: true,
-      externalProvider: "custom",
-      endpoint: "https://user.example/v1",
-      model: "user-model",
-      apiKey: "user-key",
-      summaryMain: "summary.gguf",
-      chatMain: "chat.gguf",
+      daily: { kind: "local", file: "daily.gguf" },
+      weekly: { kind: "inherit" },
+      chat: { kind: "local", file: "chat.gguf" },
     },
     lastApplied: {
-      endpoint: "http://127.0.0.1:3425/v1",
-      apiKey: "gateway-key",
-      profiles: [
-        {
-          name: "Magpie · model/one",
-          provider: "custom",
-          endpoint: "http://127.0.0.1:3425/v1",
-          apiKey: "gateway-key",
-          model: "model/one",
-        },
-      ],
-      summaryMain: "__cloud__",
-      chatMain: "__cloud__",
+      connections: ["magpie:model/one"],
+      activeConnection: "magpie:model/one",
+      picks: {
+        daily: { kind: "cloud", connection: "magpie:model/one" },
+        weekly: { kind: "inherit" },
+        chat: { kind: "cloud", connection: "magpie:model/one" },
+      },
     },
   }
   const state = { version: 1, accounts: { "webdav-a": validAccount } }
@@ -243,13 +233,13 @@ test("state parser rejects connected accounts with incomplete restore data", () 
               ...validAccount,
               lastApplied: {
                 ...validAccount.lastApplied,
-                profiles: [{ name: "incomplete" }],
+                connections: [""],
               },
             },
           },
         })
       ),
-    /profiles\[0\]/
+    /connections\[0\]/
   )
   assert.throws(
     () =>
