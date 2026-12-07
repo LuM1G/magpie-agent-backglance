@@ -38,6 +38,15 @@ magpie plugin add github:LuM1G/magpie-agent-backglance
 
 Agents 页除单个模型外，也列出 Magpie 的**路由组**（如 `auto/deepseek-v4.1-flash`）。勾选路由组可让 Backglance 走 Magpie 的故障转移，而不是固定在某个模型上。
 
+## 改完配置后界面没变？
+
+**这是正常现象，不是插件坏了。** 插件写的是 Backglance 的数据库，而 Backglance 只在启动时读一次设置，之后不会自动刷新界面。所以：
+
+- 数据库里已经是新配置（插件工作正常）
+- 界面上还是旧内容（Backglance 没重新读）
+
+**完全退出 Backglance 再打开**就能看到新配置。注意是退出进程（托盘图标右键退出，或任务管理器结束 `hindsight.exe`），只关窗口不算。
+
 ## 连接与上限
 
 Backglance 最多保存 10 个云端连接，插件创建的连接以 `magpie:` 为 id、显示为 `Magpie · <model>`。
@@ -45,6 +54,7 @@ Backglance 最多保存 10 个云端连接，插件创建的连接以 `magpie:` 
 - 10 个上限包含你已有的连接，插件不会删除你的连接。
 - 槽位不足时填满可用槽位、激活第一个勾选模型，其余记为跳过。
 - id 冲突时改用 `#2` 后缀，绝不覆盖你的数据。
+- **在 Magpie 里勾选的模型超过 10 个时，超出的部分不会进入 Backglance**，而 Magpie 的 Agents 页仍会显示全部勾选，两边数量对不上。
 
 连接期间在 Backglance 里切到另一个 `Magpie · ...` 连接会保留；切到非 Magpie 连接会被视为漂移并写回。
 

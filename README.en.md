@@ -38,6 +38,15 @@ No separate chat/summary switch: connecting takes over all three, so all three c
 
 Besides single models, the Agents page lists Magpie **routing groups** (e.g. `auto/deepseek-v4.1-flash`). Ticking one routes Backglance through Magpie's failover instead of pinning a single model.
 
+## Changed the config but the app still shows the old one?
+
+**That is expected, not a broken plugin.** The plugin writes Backglance's database, and Backglance reads its settings once at startup and does not redraw the page afterwards. So:
+
+- the database already holds the new config (the plugin did its job)
+- the page still shows the old one (Backglance has not re-read it)
+
+**Quit Backglance completely and reopen it** to see the new config. That means ending the process (tray icon → Quit, or ending `hindsight.exe` in Task Manager), not just closing the window.
+
 ## Connections and the limit
 
 Backglance stores at most ten cloud connections. Plugin-created ones use a `magpie:` id and display as `Magpie · <model>`.
@@ -45,6 +54,7 @@ Backglance stores at most ten cloud connections. Plugin-created ones use a `magp
 - The limit includes your existing connections; the plugin never deletes yours.
 - When slots run out it fills what it can, activates the first ticked model, and reports the rest as skipped.
 - On an id collision it appends `#2` instead of overwriting your data.
+- **Ticking more than ten models in Magpie leaves the extras out of Backglance**, while Magpie's Agents page still lists every ticked one, so the two counts differ.
 
 While connected, switching to another `Magpie · ...` connection is preserved; switching to a non-Magpie one counts as drift and is written back.
 
