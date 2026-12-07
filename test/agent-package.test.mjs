@@ -3,19 +3,20 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { agent, connect } from "../hindsight.agent.js"
+import { agent, connect } from "../backglance.agent.js"
 
 const PACKAGE_DIR = fileURLToPath(new URL("..", import.meta.url))
 
 test("agent declaration exposes the expected bridge", () => {
-  assert.equal(agent.id, "hindsight")
-  assert.equal(agent.name, "Hindsight")
-  assert.equal(agent.dir, "~/.magpie-agent/hindsight")
-  assert.equal(agent.config, "~/.magpie-agent/hindsight/bridge.json")
+  assert.equal(agent.id, "backglance")
+  assert.equal(agent.name, "Backglance")
+  assert.equal(agent.dir, "~/.magpie-agent/backglance")
+  assert.equal(agent.config, "~/.magpie-agent/backglance/bridge.json")
   assert.equal(agent.icon, undefined)
   assert.equal(agent.format, "json")
   assert.match(agent.notice, /^非官方社区插件/)
   assert.match(agent.notice, /cloud tokens|消耗 token/i)
+  assert.match(agent.notice, /Backglance/)
   assert.doesNotMatch(agent.config, /AppData/)
 })
 
@@ -65,13 +66,13 @@ test("connect tolerates a Magpie version without decisionModels", () => {
 
 test("package metadata points Magpie and Bun at the right entry points", () => {
   const pkg = JSON.parse(readFileSync(join(PACKAGE_DIR, "package.json"), "utf8"))
-  assert.equal(pkg.version, "0.2.0")
+  assert.equal(pkg.version, "0.3.0")
   assert.match(pkg.description, /^非官方社区插件/)
   assert.deepEqual(Object.keys(pkg.magpie.summary), ["zh", "en"])
   assert.ok(pkg.magpie.summary.zh.length > 0)
   assert.ok(pkg.magpie.summary.en.length > 0)
   assert.equal(pkg.main, "./index.mjs")
-  assert.equal(pkg.magpie.agent, "./hindsight.agent.js")
+  assert.equal(pkg.magpie.agent, "./backglance.agent.js")
   assert.match(pkg.magpie.icon, /^data:image\/png;base64,/)
   const iconData = Buffer.from(pkg.magpie.icon.split(",", 2)[1], "base64")
   assert.equal(iconData.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")

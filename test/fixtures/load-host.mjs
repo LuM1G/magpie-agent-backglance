@@ -9,7 +9,7 @@ const elapsedMs = performance.now() - startedAt
 await delay(0)
 
 const home = process.env.HOME || process.env.USERPROFILE
-const statePath = join(home, ".magpie-agent", "hindsight", "state.json")
+const statePath = join(home, ".magpie-agent", "backglance", "state.json")
 const waitMs = Number(process.env.MAGPIE_TEST_STATE_WAIT_MS || 0)
 const deadline = Date.now() + Math.max(0, waitMs)
 while (!existsSync(statePath) && Date.now() < deadline) {

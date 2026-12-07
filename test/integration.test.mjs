@@ -129,7 +129,7 @@ function makeFixture(
   const appData = join(home, "AppData", "Roaming")
   const configRoot = join(appData, "Hindsight")
   const dataRoot = join(root, "data")
-  const bridgeDir = join(home, ".magpie-agent", "hindsight")
+  const bridgeDir = join(home, ".magpie-agent", "backglance")
   mkdirSync(configRoot, { recursive: true })
   mkdirSync(dataRoot, { recursive: true })
   if (bridge !== null || createBridgeDir) {

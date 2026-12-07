@@ -1,13 +1,15 @@
-# magpie-agent-hindsight
+# magpie-agent-backglance
 
 [简体中文](README.md) | **English**
 
-Unofficial community plugin that connects **Hindsight** to Magpie's Agents page. Pick models in Magpie; the plugin writes them into the current Hindsight account's SQLite settings, keeps them in sync, and restores your original AI settings on disconnect.
+Unofficial community plugin that connects **Backglance** (formerly Hindsight) to Magpie's Agents page. Pick models in Magpie; the plugin writes them into the current Backglance account's SQLite settings, keeps them in sync, and restores your original AI settings on disconnect.
+
+> Backglance was renamed from Hindsight in `0.13.3`. Its data folder and database file names did not change, so existing data carries over as is.
 
 ## Requirements
 
 - Magpie `0.1.5169+`
-- **Hindsight `0.12.0+`** (`0.11.x` fails with an upgrade message instead of writing broken settings)
+- **Backglance `0.12.0+`** (`0.11.x` fails with an upgrade message instead of writing broken settings)
 - Selected models must speak the OpenAI-compatible chat API; chat also needs `tools`
 
 Uses Magpie's bundled Bun runtime; no npm runtime dependencies.
@@ -15,14 +17,14 @@ Uses Magpie's bundled Bun runtime; no npm runtime dependencies.
 ## Install
 
 ```text
-magpie plugin add github:LuM1G/magpie-agent-hindsight
+magpie plugin add github:LuM1G/magpie-agent-backglance
 ```
 
-Open **Agents → Hindsight**, tick models, and connect. Restart Magpie once after updating the plugin. An existing connection needs no re-ticking.
+Open **Agents → Backglance**, tick models, and connect. Restart Magpie once after updating the plugin. An existing connection needs no re-ticking.
 
 ## What it takes over
 
-The plugin manages Hindsight's three AI tasks: **daily report, weekly report, chat**.
+The plugin manages Backglance's three AI tasks: **daily report, weekly report, chat**.
 
 | Task | Written value |
 | --- | --- |
@@ -34,11 +36,11 @@ No separate chat/summary switch: connecting takes over all three, so all three c
 
 ## Routing groups
 
-Besides single models, the Agents page lists Magpie **routing groups** (e.g. `auto/deepseek-v4.1-flash`). Ticking one routes Hindsight through Magpie's failover instead of pinning a single model.
+Besides single models, the Agents page lists Magpie **routing groups** (e.g. `auto/deepseek-v4.1-flash`). Ticking one routes Backglance through Magpie's failover instead of pinning a single model.
 
 ## Connections and the limit
 
-Hindsight stores at most ten cloud connections. Plugin-created ones use a `magpie:` id and display as `Magpie · <model>`.
+Backglance stores at most ten cloud connections. Plugin-created ones use a `magpie:` id and display as `Magpie · <model>`.
 
 - The limit includes your existing connections; the plugin never deletes yours.
 - When slots run out it fills what it can, activates the first ticked model, and reports the rest as skipped.
@@ -56,15 +58,15 @@ Before the first write the plugin snapshots the three `ai.picks` tasks. On disco
 
 ## Where data lives
 
-- Bridge and state: `~/.magpie-agent/hindsight/` (`bridge.json`, `state.json` and its `.bak` backup)
-- Hindsight database: located via `HINDSIGHT_DATA_DIR` → `data_path` in `%APPDATA%\Hindsight\bootstrap.json` → the platform default
+- Bridge and state: `~/.magpie-agent/backglance/` (`bridge.json`, `state.json` and its `.bak` backup)
+- Backglance database (file names stay `hindsight.*.sqlite`): located via `HINDSIGHT_DATA_DIR` → `data_path` in `%APPDATA%\Hindsight\bootstrap.json` → the platform default
 
 State files contain keys needed for restore — do not share them; logs never print keys. A corrupt primary is recovered from the backup; if both are unreadable the plugin stops writing and logs the error.
 
 ## Limitations
 
-- Manages only Hindsight's AI chat, daily and weekly reports, one account at a time.
-- Hindsight's settings shape is an internal detail; this version targets `0.12.0`–`0.13.x` and may need to track future upgrades.
+- Manages only Backglance's AI chat, daily and weekly reports, one account at a time.
+- Backglance's settings shape is an internal detail; this version targets `0.12.0`–`0.13.x` and may need to track future upgrades.
 
 ## Development
 
